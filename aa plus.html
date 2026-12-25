@@ -1,0 +1,2047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ORBIT // AA</title>
+<style>
+  :root {
+    --bg: #0b0f19;
+    --surface: rgba(15, 23, 42, 0.82);
+    --border: rgba(148, 163, 184, 0.16);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --rose: #f43f5e;
+    --violet: #a855f7;
+    --cyan: #22d3ee;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  #gameCanvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    touch-action: none;
+    cursor: pointer;
+  }
+
+  /* Subtle editorial grain/grid overlay via CSS */
+  .hud-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 16px 20px;
+    z-index: 10;
+  }
+
+  .hud-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .brand-block {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .level-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .boss-badge {
+    background: rgba(244, 63, 94, 0.18);
+    border: 1px solid rgba(244, 63, 94, 0.45);
+    color: #fda4af;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 9px;
+    letter-spacing: 0.14em;
+  }
+
+  .level-title {
+    font-size: clamp(18px, 3vw, 24px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    line-height: 1.1;
+  }
+
+  .meta-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .stars-display {
+    color: var(--amber);
+    letter-spacing: 2px;
+    font-size: 13px;
+  }
+
+  .hud-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .icon-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .icon-btn:hover {
+    border-color: rgba(56, 189, 248, 0.5);
+    background: rgba(30, 41, 59, 0.9);
+  }
+
+  .icon-btn:active {
+    transform: scale(0.95);
+  }
+
+  .icon-btn.square {
+    width: 38px;
+    padding: 0;
+  }
+
+  .icon-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .hud-bottom {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .stat-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 14px;
+    backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12px;
+  }
+
+  .stat-item {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .stat-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+
+  .stat-value {
+    font-size: 15px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+
+  .stat-value.combo {
+    color: var(--emerald);
+  }
+
+  .pin-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    max-width: 56%;
+  }
+
+  .legend-chip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #e2e8f0;
+    backdrop-filter: blur(8px);
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  /* Overlay Banner for Clear / Game Over */
+  .status-overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(11, 15, 25, 0.45);
+    backdrop-filter: blur(4px);
+    z-index: 20;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+  }
+
+  .status-overlay.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .status-card {
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 20px;
+    padding: 28px 32px;
+    min-width: 280px;
+    max-width: 90vw;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    transform: translateY(10px) scale(0.96);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .status-overlay.visible .status-card {
+    transform: translateY(0) scale(1);
+  }
+
+  .status-tag {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .status-title {
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    margin-bottom: 8px;
+  }
+
+  .status-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 18px;
+  }
+
+  .status-stars {
+    font-size: 28px;
+    letter-spacing: 6px;
+    margin-bottom: 20px;
+    color: var(--amber);
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .primary-btn, .secondary-btn {
+    padding: 11px 22px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: transform 0.12s ease, opacity 0.15s ease;
+  }
+
+  .primary-btn {
+    background: var(--text);
+    color: #0b0f19;
+  }
+
+  .secondary-btn {
+    background: rgba(30, 41, 59, 0.9);
+    color: var(--text);
+    border-color: var(--border);
+  }
+
+  .primary-btn:hover, .secondary-btn:hover {
+    opacity: 0.92;
+  }
+
+  .primary-btn:active, .secondary-btn:active {
+    transform: scale(0.96);
+  }
+
+  /* Level Select Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.72);
+    backdrop-filter: blur(8px);
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .modal-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .modal-panel {
+    width: 100%;
+    max-width: 720px;
+    max-height: 85vh;
+    background: #0f172a;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 22px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65);
+  }
+
+  .modal-header {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .modal-title {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .toggle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .toggle-label input {
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  .level-grid {
+    padding: 18px 22px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 10px;
+    overflow-y: auto;
+  }
+
+  .level-tile {
+    background: rgba(30, 41, 59, 0.55);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    color: var(--text);
+  }
+
+  .level-tile:hover:not(.locked) {
+    border-color: var(--accent);
+    background: rgba(30, 41, 59, 0.9);
+    transform: translateY(-2px);
+  }
+
+  .level-tile.current {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35) inset;
+  }
+
+  .level-tile.boss {
+    border-color: rgba(244, 63, 94, 0.4);
+  }
+
+  .level-tile.locked {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .tile-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--muted);
+  }
+
+  .tile-name {
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tile-stars {
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--amber);
+    min-height: 14px;
+  }
+
+  .modal-footer {
+    padding: 14px 22px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 640px) {
+    .hud-layer { padding: 12px; }
+    .pin-legend { display: none; }
+    .icon-btn span.btn-text { display: none; }
+    .icon-btn { padding: 0 10px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD -->
+<div class="hud-layer">
+  <div class="hud-top">
+    <div class="brand-block">
+      <div class="level-kicker">
+        <span id="hudLevelNum">LEVEL 01 / 15</span>
+        <span id="hudBossBadge" class="boss-badge" style="display:none;">BOSS</span>
+      </div>
+      <div class="level-title" id="hudLevelTitle">First Pulse</div>
+      <div class="meta-row">
+        <span id="hudStars" class="stars-display">☆☆☆</span>
+        <span id="hudAttempts">Tries: 1</span>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button class="icon-btn" id="btnLevels" title="Level Select">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+        </svg>
+        <span class="btn-text">Levels</span>
+      </button>
+      <button class="icon-btn square" id="btnRestart" title="Restart (R)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+      </button>
+      <button class="icon-btn square" id="btnMute" title="Toggle Audio">
+        <svg id="iconSoundOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="iconSoundOff" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="stat-pill">
+      <div class="stat-item">
+        <span class="stat-label">Remaining</span>
+        <span class="stat-value" id="hudRemaining">6</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Combo</span>
+        <span class="stat-value combo" id="hudCombo">x1</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Best</span>
+        <span class="stat-value" id="hudBest">01</span>
+      </div>
+    </div>
+
+    <div class="pin-legend" id="pinLegend"></div>
+  </div>
+</div>
+
+<!-- Clear / Fail Overlay -->
+<div class="status-overlay" id="statusOverlay">
+  <div class="status-card">
+    <div class="status-tag" id="statusTag">LEVEL CLEARED</div>
+    <div class="status-title" id="statusTitle">Pure Rhythm</div>
+    <div class="status-sub" id="statusSub">Cleared in 1 attempt</div>
+    <div class="status-stars" id="statusStars">★★★</div>
+    <div class="btn-row" id="statusButtons"></div>
+  </div>
+</div>
+
+<!-- Level Select Modal -->
+<div class="modal-backdrop" id="levelModal">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <div class="modal-title">Select Orbit</div>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <label class="toggle-label">
+          <input type="checkbox" id="chkUnlockAll">
+          <span>Unlock All for Testing</span>
+        </label>
+        <button class="icon-btn square" id="btnCloseModal" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="level-grid" id="levelGrid"></div>
+    <div class="modal-footer">
+      <span id="modalProgress">Total Stars: 0 / 45</span>
+      <button class="secondary-btn" id="btnEndlessMode" style="padding:8px 16px;font-size:12px;">Endless Remix Mode</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. AUDIO ENGINE (Web Audio API Synthesizer - Zero external assets)
+  // =========================================================================
+  class AudioEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      return this.muted;
+    }
+
+    playTone(freq, duration, type = 'sine', volume = 0.14, slideTo = null) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+      }
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    shoot() {
+      this.playTone(340, 0.08, 'triangle', 0.11, 180);
+    }
+
+    attach(combo = 1) {
+      const base = 260 + Math.min(combo, 12) * 32;
+      this.playTone(base, 0.11, 'sine', 0.15, base * 1.15);
+      this.playTone(base * 1.5, 0.06, 'triangle', 0.05);
+    }
+
+    shieldBreak() {
+      this.playTone(680, 0.16, 'sawtooth', 0.12, 160);
+      this.playTone(1120, 0.12, 'triangle', 0.1, 420);
+    }
+
+    ghostPhase() {
+      this.playTone(520, 0.2, 'sine', 0.1, 780);
+      this.playTone(390, 0.22, 'sine', 0.08, 620);
+    }
+
+    bombShockwave() {
+      this.playTone(150, 0.35, 'sawtooth', 0.2, 36);
+      this.playTone(90, 0.4, 'square', 0.1, 28);
+    }
+
+    magnetSnap() {
+      this.playTone(440, 0.12, 'sine', 0.12, 660);
+    }
+
+    telegraph() {
+      this.playTone(880, 0.07, 'square', 0.05, 840);
+    }
+
+    bossPhase() {
+      this.playTone(220, 0.25, 'sawtooth', 0.14, 440);
+      setTimeout(() => this.playTone(330, 0.3, 'sawtooth', 0.14, 550), 110);
+    }
+
+    levelClear() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, i) => {
+        setTimeout(() => this.playTone(n, 0.24, 'triangle', 0.14), i * 85);
+      });
+    }
+
+    gameOver() {
+      this.playTone(160, 0.32, 'sawtooth', 0.18, 48);
+      this.playTone(110, 0.36, 'triangle', 0.15, 36);
+    }
+  }
+
+  const audio = new AudioEngine();
+
+  // =========================================================================
+  // 2. PIN TYPES & METADATA
+  // =========================================================================
+  const PIN_META = {
+    normal:  { label: 'Pin',     color: '#f8fafc', glow: '#38bdf8', short: '' },
+    piercer: { label: 'Piercer', color: '#f59e0b', glow: '#fbbf24', short: 'P' },
+    ghost:   { label: 'Ghost',   color: '#22d3ee', glow: '#67e8f9', short: 'G' },
+    bomb:    { label: 'Bomb',    color: '#f43f5e', glow: '#fb7185', short: 'B' },
+    magnet:  { label: 'Magnet',  color: '#a855f7', glow: '#c084fc', short: 'M' },
+  };
+
+  // =========================================================================
+  // 3. DECLARATIVE LEVEL DEFINITIONS (15 Handcrafted + Procedural Remix)
+  // =========================================================================
+  const LEVELS = [
+    {
+      id: 1, title: 'First Pulse',
+      speed: 1.15, queue: 7,
+      initialPins: [0, Math.PI],
+      pattern: 'constant',
+    },
+    {
+      id: 2, title: 'Sine Drift',
+      speed: 1.25, queue: 9,
+      initialPins: [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5],
+      pattern: 'sine', waveAmp: 0.9, waveFreq: 1.4,
+    },
+    {
+      id: 3, title: 'Quick Reversal',
+      speed: 1.4, queue: 10,
+      initialPins: [0, 1.25, 2.5, 3.8, 5.1],
+      pattern: 'reverse', reverseEvery: 3.1,
+    },
+    {
+      id: 4, title: 'Sliding Anchors',
+      speed: 1.15, queue: 10,
+      initialPins: [0, Math.PI],
+      movingPins: [
+        { angle: Math.PI * 0.5, amp: 0.34, freq: 1.6, phase: 0 },
+        { angle: Math.PI * 1.5, amp: 0.34, freq: 1.6, phase: Math.PI },
+      ],
+      pattern: 'constant',
+    },
+    {
+      id: 5, title: 'Sentinel Core',
+      boss: true,
+      speed: 1.3, queue: 12,
+      initialPins: [0, Math.PI * 0.66, Math.PI * 1.33],
+      shields: [{ angle: 0.9, arc: 0.65, speed: -0.7 }],
+      specials: { 2: 'piercer', 6: 'bomb' },
+      pattern: 'stutter',
+      phase2: { speed: -1.75, pattern: 'reverse', reverseEvery: 2.6 },
+    },
+    {
+      id: 6, title: 'Gatekeeper',
+      speed: 1.25, queue: 11,
+      initialPins: [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5],
+      shields: [
+        { angle: 0, arc: 0.55, speed: 0.95 },
+        { angle: Math.PI, arc: 0.55, speed: 0.95 },
+      ],
+      specials: { 1: 'piercer', 5: 'ghost' },
+      pattern: 'constant',
+    },
+    {
+      id: 7, title: 'Stutter Beat',
+      speed: 1.6, queue: 12,
+      initialPins: [0, 0.9, 1.8, 2.7, 3.6, 4.5, 5.4],
+      pattern: 'stutter', stutterPeriod: 2.2,
+      specials: { 3: 'magnet', 7: 'bomb' },
+    },
+    {
+      id: 8, title: 'Phase Runner',
+      speed: 1.45, queue: 12,
+      initialPins: [0, 0.85, 1.7, 2.55, 3.4, 4.25, 5.1],
+      shields: [{ angle: 1.2, arc: 0.85, speed: -0.85 }],
+      specials: { 0: 'ghost', 4: 'ghost', 8: 'piercer' },
+      pattern: 'reverse', reverseEvery: 2.8,
+    },
+    {
+      id: 9, title: 'Pendulum Gap',
+      speed: 1.3, queue: 13,
+      initialPins: [0, Math.PI],
+      movingPins: [
+        { angle: 0.65, amp: 0.36, freq: 1.8, phase: 0 },
+        { angle: 2.5, amp: 0.36, freq: 1.8, phase: 1.2 },
+        { angle: 4.35, amp: 0.36, freq: 1.8, phase: 2.4 },
+      ],
+      specials: { 2: 'magnet', 6: 'bomb' },
+      pattern: 'sine', waveAmp: 0.85, waveFreq: 1.7,
+    },
+    {
+      id: 10, title: 'Twin Warden',
+      boss: true,
+      speed: 1.4, queue: 14,
+      initialPins: [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5],
+      shields: [
+        { angle: 0.4, arc: 0.6, speed: -1.0 },
+        { angle: 3.5, arc: 0.6, speed: -1.0 },
+      ],
+      outerRing: {
+        speed: -0.85,
+        pins: [0.3, 2.4, 4.5],
+      },
+      specials: { 1: 'piercer', 5: 'bomb', 9: 'ghost' },
+      pattern: 'reverse', reverseEvery: 2.9,
+      phase2: { speed: 1.9, pattern: 'stutter', stutterPeriod: 1.9 },
+    },
+    {
+      id: 11, title: 'Counter Orbit',
+      speed: 1.25, queue: 13,
+      initialPins: [0, Math.PI * 0.66, Math.PI * 1.33],
+      outerRing: {
+        speed: -1.05,
+        pins: [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5],
+      },
+      specials: { 2: 'ghost', 7: 'magnet' },
+      pattern: 'sine', waveAmp: 0.7, waveFreq: 1.5,
+    },
+    {
+      id: 12, title: 'Neon Blast',
+      speed: 1.55, queue: 14,
+      initialPins: [0, 0.7, 1.4, 2.1, 2.8, 3.5, 4.2, 4.9, 5.6],
+      specials: { 0: 'bomb', 3: 'bomb', 6: 'magnet', 10: 'ghost' },
+      pattern: 'reverse', reverseEvery: 2.5,
+    },
+    {
+      id: 13, title: 'Shutter Vault',
+      speed: 1.5, queue: 14,
+      initialPins: [0, 1.25, 2.5, 3.75, 5.0],
+      shields: [
+        { angle: 0.0, arc: 0.72, speed: 1.1 },
+        { angle: 2.1, arc: 0.65, speed: -0.9 },
+      ],
+      specials: { 0: 'piercer', 3: 'ghost', 6: 'piercer', 9: 'bomb' },
+      pattern: 'stutter', stutterPeriod: 2.0,
+    },
+    {
+      id: 14, title: 'Eclipse Engine',
+      speed: 1.4, queue: 15,
+      initialPins: [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5],
+      movingPins: [
+        { angle: Math.PI * 0.25, amp: 0.28, freq: 2.0, phase: 0 },
+        { angle: Math.PI * 1.25, amp: 0.28, freq: 2.0, phase: Math.PI },
+      ],
+      outerRing: {
+        speed: -1.25,
+        pins: [0.5, 2.0, 3.6, 5.2],
+      },
+      specials: { 1: 'magnet', 4: 'ghost', 8: 'bomb', 11: 'piercer' },
+      pattern: 'sine', waveAmp: 1.0, waveFreq: 1.9,
+    },
+    {
+      id: 15, title: 'Apex Singularity',
+      boss: true,
+      speed: 1.55, queue: 16,
+      initialPins: [0, Math.PI * 0.4, Math.PI * 0.8, Math.PI * 1.2, Math.PI * 1.6],
+      movingPins: [
+        { angle: 0.6, amp: 0.25, freq: 2.1, phase: 0 },
+      ],
+      shields: [
+        { angle: 1.0, arc: 0.65, speed: -1.15 },
+        { angle: 4.1, arc: 0.65, speed: -1.15 },
+      ],
+      outerRing: {
+        speed: -1.0,
+        pins: [0.2, 1.8, 3.4, 5.0],
+      },
+      specials: { 0: 'piercer', 3: 'ghost', 6: 'bomb', 10: 'magnet', 13: 'bomb' },
+      pattern: 'reverse', reverseEvery: 2.6,
+      phase2: { speed: -2.0, pattern: 'sine', waveAmp: 1.15, waveFreq: 2.2 },
+    },
+    {
+      id: 16, title: 'Harmonic Lock',
+      speed: 1.48, queue: 15,
+      initialPins: [0, 0.9, 1.8, 2.7, 3.6, 4.5, 5.4],
+      movingPins: [
+        { angle: 0.45, amp: 0.22, freq: 1.9, phase: 0 },
+        { angle: 3.15, amp: 0.22, freq: 1.9, phase: Math.PI },
+      ],
+      specials: { 2: 'magnet', 6: 'ghost', 10: 'piercer' },
+      pattern: 'sine', waveAmp: 0.95, waveFreq: 1.85,
+    },
+    {
+      id: 17, title: 'Twin Shutter',
+      speed: 1.55, queue: 16,
+      initialPins: [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5],
+      shields: [
+        { angle: 0.2, arc: 0.68, speed: 1.15 },
+        { angle: 2.3, arc: 0.62, speed: -1.05 },
+        { angle: 4.4, arc: 0.68, speed: 1.15 },
+      ],
+      specials: { 0: 'piercer', 4: 'piercer', 8: 'bomb', 12: 'ghost' },
+      pattern: 'stutter', stutterPeriod: 1.95,
+    },
+    {
+      id: 18, title: 'Vortex Counter',
+      speed: 1.5, queue: 16,
+      initialPins: [0, 1.05, 2.1, 3.15, 4.2, 5.25],
+      outerRing: {
+        speed: -1.35,
+        pins: [0.1, 1.35, 2.6, 3.85, 5.1],
+      },
+      specials: { 1: 'ghost', 5: 'magnet', 9: 'bomb', 13: 'ghost' },
+      pattern: 'reverse', reverseEvery: 2.45,
+    },
+    {
+      id: 19, title: 'Prism Fuse',
+      speed: 1.62, queue: 17,
+      initialPins: [0, 0.78, 1.57, 2.35, 3.14, 3.92, 4.71, 5.49],
+      movingPins: [
+        { angle: 1.18, amp: 0.24, freq: 2.2, phase: 0.5 },
+      ],
+      shields: [{ angle: 2.0, arc: 0.7, speed: -1.2 }],
+      specials: { 0: 'bomb', 3: 'piercer', 7: 'bomb', 11: 'magnet', 14: 'ghost' },
+      pattern: 'sine', waveAmp: 1.08, waveFreq: 2.05,
+    },
+    {
+      id: 20, title: 'Chrono Colossus',
+      boss: true,
+      speed: 1.6, queue: 18,
+      initialPins: [0, Math.PI * 0.33, Math.PI * 0.66, Math.PI, Math.PI * 1.33, Math.PI * 1.66],
+      movingPins: [
+        { angle: 0.5, amp: 0.26, freq: 2.0, phase: 0 },
+        { angle: 3.6, amp: 0.26, freq: 2.0, phase: Math.PI },
+      ],
+      shields: [
+        { angle: 0.8, arc: 0.64, speed: -1.1 },
+        { angle: 3.9, arc: 0.64, speed: -1.1 },
+      ],
+      specials: { 1: 'piercer', 5: 'bomb', 9: 'ghost', 13: 'magnet', 16: 'piercer' },
+      pattern: 'stutter', stutterPeriod: 1.85,
+      phase2: { speed: -2.05, pattern: 'reverse', reverseEvery: 2.15 },
+    },
+    {
+      id: 21, title: 'Mirror Cadence',
+      speed: 1.58, queue: 17,
+      initialPins: [0, 1.2, 2.4, 3.6, 4.8],
+      outerRing: {
+        speed: -1.45,
+        pins: [0.6, 1.8, 3.0, 4.2, 5.4],
+      },
+      shields: [{ angle: 1.5, arc: 0.6, speed: 1.25 }],
+      specials: { 2: 'ghost', 6: 'piercer', 10: 'magnet', 14: 'bomb' },
+      pattern: 'reverse', reverseEvery: 2.35,
+    },
+    {
+      id: 22, title: 'Gravity Well',
+      speed: 1.52, queue: 18,
+      initialPins: [0, 0.9, 1.8, 2.7, 3.6, 4.5, 5.4],
+      movingPins: [
+        { angle: 0.45, amp: 0.3, freq: 2.3, phase: 0 },
+        { angle: 2.25, amp: 0.3, freq: 2.3, phase: 1.5 },
+        { angle: 4.05, amp: 0.3, freq: 2.3, phase: 3.0 },
+      ],
+      specials: { 0: 'magnet', 4: 'magnet', 8: 'bomb', 12: 'ghost', 15: 'piercer' },
+      pattern: 'sine', waveAmp: 1.12, waveFreq: 2.1,
+    },
+    {
+      id: 23, title: 'Aegis Breach',
+      speed: 1.65, queue: 18,
+      initialPins: [0, 0.7, 1.4, 2.1, 2.8, 3.5, 4.2, 4.9, 5.6],
+      shields: [
+        { angle: 0.0, arc: 0.72, speed: 1.3 },
+        { angle: 2.1, arc: 0.72, speed: -1.2 },
+        { angle: 4.2, arc: 0.72, speed: 1.3 },
+      ],
+      specials: { 0: 'piercer', 3: 'piercer', 7: 'piercer', 11: 'bomb', 15: 'ghost' },
+      pattern: 'stutter', stutterPeriod: 1.75,
+    },
+    {
+      id: 24, title: 'Dual Pulsar',
+      speed: 1.6, queue: 19,
+      initialPins: [0, Math.PI * 0.4, Math.PI * 0.8, Math.PI * 1.2, Math.PI * 1.6],
+      outerRing: {
+        speed: -1.55,
+        pins: [0.2, 1.1, 2.0, 2.9, 3.8, 4.7, 5.6],
+      },
+      movingPins: [
+        { angle: 1.0, amp: 0.22, freq: 2.4, phase: 0.7 },
+      ],
+      specials: { 1: 'ghost', 5: 'bomb', 9: 'magnet', 13: 'ghost', 16: 'piercer' },
+      pattern: 'reverse', reverseEvery: 2.2,
+    },
+    {
+      id: 25, title: 'Hyperion Core',
+      boss: true,
+      speed: 1.7, queue: 20,
+      initialPins: [0, 0.78, 1.57, 2.35, 3.14, 3.92, 4.71, 5.49],
+      outerRing: {
+        speed: -1.35,
+        pins: [0.35, 1.92, 3.49, 5.06],
+      },
+      shields: [
+        { angle: 0.7, arc: 0.68, speed: -1.25 },
+        { angle: 3.85, arc: 0.68, speed: -1.25 },
+      ],
+      specials: { 0: 'piercer', 4: 'bomb', 8: 'ghost', 12: 'magnet', 15: 'bomb', 18: 'piercer' },
+      pattern: 'sine', waveAmp: 1.15, waveFreq: 2.15,
+      phase2: { speed: 2.2, pattern: 'stutter', stutterPeriod: 1.65 },
+    },
+    {
+      id: 26, title: 'Lattice Shift',
+      speed: 1.68, queue: 19,
+      initialPins: [0, 0.85, 1.7, 2.55, 3.4, 4.25, 5.1],
+      movingPins: [
+        { angle: 0.42, amp: 0.28, freq: 2.45, phase: 0 },
+        { angle: 2.98, amp: 0.28, freq: 2.45, phase: Math.PI },
+      ],
+      shields: [{ angle: 1.2, arc: 0.74, speed: -1.35 }],
+      specials: { 1: 'magnet', 5: 'piercer', 9: 'bomb', 13: 'ghost', 17: 'magnet' },
+      pattern: 'reverse', reverseEvery: 2.1,
+    },
+    {
+      id: 27, title: 'Zero-G Ring',
+      speed: 1.72, queue: 20,
+      initialPins: [0, 1.04, 2.09, 3.14, 4.18, 5.23],
+      outerRing: {
+        speed: -1.65,
+        pins: [0.25, 1.3, 2.35, 3.4, 4.45, 5.5],
+      },
+      specials: { 0: 'ghost', 4: 'ghost', 8: 'bomb', 12: 'piercer', 16: 'magnet' },
+      pattern: 'stutter', stutterPeriod: 1.6,
+    },
+    {
+      id: 28, title: 'Overdrive Flux',
+      speed: 1.78, queue: 21,
+      initialPins: [0, 0.7, 1.4, 2.1, 2.8, 3.5, 4.2, 4.9, 5.6],
+      movingPins: [
+        { angle: 0.35, amp: 0.26, freq: 2.6, phase: 0 },
+        { angle: 3.5, amp: 0.26, freq: 2.6, phase: 1.4 },
+      ],
+      shields: [
+        { angle: 1.0, arc: 0.66, speed: 1.4 },
+        { angle: 4.1, arc: 0.66, speed: -1.4 },
+      ],
+      specials: { 2: 'bomb', 6: 'piercer', 10: 'ghost', 14: 'bomb', 18: 'magnet' },
+      pattern: 'sine', waveAmp: 1.25, waveFreq: 2.3,
+    },
+    {
+      id: 29, title: 'Event Horizon',
+      speed: 1.82, queue: 21,
+      initialPins: [0, 0.78, 1.57, 2.35, 3.14, 3.92, 4.71, 5.49],
+      outerRing: {
+        speed: -1.75,
+        pins: [0.15, 1.05, 1.95, 2.85, 3.75, 4.65, 5.55],
+      },
+      shields: [{ angle: 2.4, arc: 0.75, speed: -1.45 }],
+      specials: { 0: 'piercer', 4: 'bomb', 8: 'ghost', 12: 'magnet', 16: 'bomb', 19: 'ghost' },
+      pattern: 'reverse', reverseEvery: 1.95,
+    },
+    {
+      id: 30, title: 'Omega Citadel',
+      boss: true,
+      speed: 1.85, queue: 24,
+      initialPins: [0, 0.62, 1.25, 1.88, 2.51, 3.14, 3.76, 4.39, 5.02, 5.65],
+      movingPins: [
+        { angle: 0.31, amp: 0.25, freq: 2.5, phase: 0 },
+        { angle: 3.45, amp: 0.25, freq: 2.5, phase: Math.PI },
+      ],
+      shields: [
+        { angle: 0.5, arc: 0.66, speed: 1.35 },
+        { angle: 2.6, arc: 0.66, speed: -1.35 },
+        { angle: 4.7, arc: 0.66, speed: 1.35 },
+      ],
+      outerRing: {
+        speed: -1.6,
+        pins: [0.2, 1.2, 2.2, 3.2, 4.2, 5.2],
+      },
+      specials: { 0: 'piercer', 4: 'ghost', 8: 'bomb', 12: 'magnet', 16: 'piercer', 19: 'bomb', 22: 'ghost' },
+      pattern: 'stutter', stutterPeriod: 1.55,
+      phase2: { speed: -2.4, pattern: 'sine', waveAmp: 1.35, waveFreq: 2.45 },
+    },
+  ];
+
+  function generateEndlessLevel(index) {
+    const seed = index * 1337;
+    const rand = (n) => Math.abs(Math.sin(seed + n * 78.233)) % 1;
+    const count = 12 + Math.floor((index - 31) * 0.6);
+    const pinCount = 4 + Math.floor(rand(1) * 5);
+    const initialPins = [];
+    for (let i = 0; i < pinCount; i++) {
+      initialPins.push((i / pinCount) * Math.PI * 2);
+    }
+    const patterns = ['sine', 'reverse', 'stutter'];
+    const pattern = patterns[index % patterns.length];
+    const shields = [];
+    if (index % 2 === 0) {
+      shields.push({ angle: rand(2) * Math.PI * 2, arc: 0.55 + rand(3) * 0.25, speed: (rand(4) > 0.5 ? 1 : -1) * (0.8 + rand(5) * 0.5) });
+    }
+    const specials = {};
+    specials[1] = 'piercer';
+    specials[Math.floor(count * 0.4)] = 'ghost';
+    specials[Math.floor(count * 0.7)] = 'bomb';
+    if (count > 13) specials[count - 2] = 'magnet';
+
+    return {
+      id: index,
+      title: `Remix #${index - 30}`,
+      boss: index % 5 === 0,
+      speed: 1.45 + Math.min((index - 31) * 0.08, 0.9),
+      queue: Math.min(count, 22),
+      initialPins,
+      shields,
+      outerRing: index % 3 === 0 ? { speed: -1.1, pins: [0.2, 2.2, 4.2] } : null,
+      specials,
+      pattern,
+      waveAmp: 0.95,
+      waveFreq: 1.8,
+      reverseEvery: 2.5,
+      stutterPeriod: 2.0,
+      phase2: index % 5 === 0 ? { speed: -2.0, pattern: 'reverse', reverseEvery: 2.2 } : null,
+    };
+  }
+
+  function getLevelData(id) {
+    if (id <= LEVELS.length) return LEVELS[id - 1];
+    return generateEndlessLevel(id);
+  }
+
+  // =========================================================================
+  // 4. PERSISTENCE (localStorage)
+  // =========================================================================
+  const SAVE_KEY = 'orbit_aa_save_v1';
+  let saveData = {
+    unlocked: 1,
+    bestLevel: 1,
+    stars: {}, // levelId -> 1..3
+    unlockAll: false,
+  };
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        saveData = Object.assign(saveData, parsed);
+      }
+    } catch (e) {}
+  }
+
+  function persistSave() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+    } catch (e) {}
+  }
+
+  loadSave();
+
+  // =========================================================================
+  // 5. GAME STATE & RENDERING SETUP
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  let width = 0, height = 0, dpr = 1;
+  let cx = 0, cy = 0;
+  let coreRadius = 54;
+  let pinLength = 132;
+  let outerRingRadius = 178;
+  let launcherY = 0;
+  let pinHeadRadius = 10;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const minDim = Math.min(width, height);
+    cx = width * 0.5;
+    cy = Math.min(height * 0.41, height * 0.44);
+    coreRadius = Math.max(38, Math.min(62, minDim * 0.095));
+    pinLength = Math.max(96, Math.min(148, minDim * 0.22));
+    outerRingRadius = pinLength + Math.max(34, minDim * 0.055);
+    pinHeadRadius = Math.max(8, Math.min(11, minDim * 0.017));
+    launcherY = Math.min(height - 96, cy + outerRingRadius + 86);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Active level simulation state
+  let currentLevelId = 1;
+  let levelData = null;
+  let state = 'playing'; // playing | clear | gameover
+  let attempts = 1;
+  let combo = 0;
+
+  let coreAngle = 0;
+  let coreDirection = 1;
+  let currentSpeed = 1;
+  let patternTimer = 0;
+  let telegraphTimer = 0;
+  let telegraphActive = false;
+  let corePulse = 0;
+  let phaseTriggered = false;
+
+  let attachedPins = []; // { angle, type, isMoving, baseAngle, amp, freq, phase, bounce }
+  let shields = [];      // { angle, arc, speed, flash }
+  let outerRing = null;  // { angle, speed, pins: [] }
+  let queue = [];        // array of pin type strings
+  let flyingPins = [];   // { y, speed, type }
+  let particles = [];
+  let shockwaves = [];
+
+  let shakeTime = 0;
+  let shakeMag = 0;
+  let hitStop = 0;
+  let clearAnim = 0;
+  let elapsed = 0;
+
+  function normalizeAngle(a) {
+    a %= Math.PI * 2;
+    return a < 0 ? a + Math.PI * 2 : a;
+  }
+
+  function angleDiff(a, b) {
+    let d = (a - b + Math.PI) % (Math.PI * 2);
+    if (d < 0) d += Math.PI * 2;
+    return d - Math.PI;
+  }
+
+  function addShake(mag, duration = 0.22) {
+    shakeMag = Math.max(shakeMag, mag);
+    shakeTime = Math.max(shakeTime, duration);
+  }
+
+  function spawnParticles(x, y, color, count = 14, speed = 180) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.85) * speed;
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.35 + Math.random() * 0.35,
+        maxLife: 0.7,
+        size: 2 + Math.random() * 3.5,
+        color,
+      });
+    }
+  }
+
+  function spawnShockwave(x, y, color, maxRadius = 110) {
+    shockwaves.push({ x, y, radius: 12, maxRadius, color, life: 0.42, maxLife: 0.42 });
+  }
+
+  function loadLevel(id, resetAttempts = true) {
+    currentLevelId = id;
+    levelData = getLevelData(id);
+    if (resetAttempts) attempts = 1;
+    combo = 0;
+    state = 'playing';
+    coreAngle = 0;
+    coreDirection = levelData.speed >= 0 ? 1 : -1;
+    currentSpeed = Math.abs(levelData.speed);
+    patternTimer = 0;
+    telegraphTimer = 0;
+    telegraphActive = false;
+    phaseTriggered = false;
+    corePulse = 0;
+    clearAnim = 0;
+    hitStop = 0;
+    flyingPins = [];
+    particles = [];
+    shockwaves = [];
+
+    attachedPins = [];
+    (levelData.initialPins || []).forEach(ang => {
+      attachedPins.push({
+        angle: normalizeAngle(ang),
+        type: 'normal',
+        isMoving: false,
+        bounce: 0,
+      });
+    });
+
+    (levelData.movingPins || []).forEach(mp => {
+      attachedPins.push({
+        angle: normalizeAngle(mp.angle),
+        baseAngle: normalizeAngle(mp.angle),
+        amp: mp.amp,
+        freq: mp.freq,
+        phase: mp.phase,
+        type: 'normal',
+        isMoving: true,
+        bounce: 0,
+      });
+    });
+
+    shields = (levelData.shields || []).map(s => ({
+      angle: normalizeAngle(s.angle),
+      arc: s.arc,
+      speed: s.speed,
+      flash: 0,
+    }));
+
+    outerRing = levelData.outerRing ? {
+      angle: 0,
+      speed: levelData.outerRing.speed,
+      pins: levelData.outerRing.pins.map(a => normalizeAngle(a)),
+    } : null;
+
+    queue = [];
+    for (let i = 0; i < levelData.queue; i++) {
+      queue.push((levelData.specials && levelData.specials[i]) ? levelData.specials[i] : 'normal');
+    }
+
+    hideOverlay();
+    updateHUD();
+  }
+
+  // =========================================================================
+  // 6. UI / HUD SYNC
+  // =========================================================================
+  const hudLevelNum = document.getElementById('hudLevelNum');
+  const hudBossBadge = document.getElementById('hudBossBadge');
+  const hudLevelTitle = document.getElementById('hudLevelTitle');
+  const hudStars = document.getElementById('hudStars');
+  const hudAttempts = document.getElementById('hudAttempts');
+  const hudRemaining = document.getElementById('hudRemaining');
+  const hudCombo = document.getElementById('hudCombo');
+  const hudBest = document.getElementById('hudBest');
+  const pinLegend = document.getElementById('pinLegend');
+
+  const statusOverlay = document.getElementById('statusOverlay');
+  const statusTag = document.getElementById('statusTag');
+  const statusTitle = document.getElementById('statusTitle');
+  const statusSub = document.getElementById('statusSub');
+  const statusStars = document.getElementById('statusStars');
+  const statusButtons = document.getElementById('statusButtons');
+
+  const levelModal = document.getElementById('levelModal');
+  const levelGrid = document.getElementById('levelGrid');
+  const chkUnlockAll = document.getElementById('chkUnlockAll');
+  const modalProgress = document.getElementById('modalProgress');
+
+  function formatStars(n) {
+    return '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n));
+  }
+
+  function updateHUD() {
+    const isEndless = currentLevelId > LEVELS.length;
+    hudLevelNum.textContent = isEndless
+      ? `REMIX ${String(currentLevelId - LEVELS.length).padStart(2, '0')}`
+      : `LEVEL ${String(currentLevelId).padStart(2, '0')} / ${LEVELS.length}`;
+    hudBossBadge.style.display = levelData.boss ? 'inline-block' : 'none';
+    hudLevelTitle.textContent = levelData.title;
+    hudStars.textContent = formatStars(saveData.stars[currentLevelId] || 0);
+    hudAttempts.textContent = `Tries: ${attempts}`;
+    hudRemaining.textContent = queue.length;
+    hudCombo.textContent = `x${Math.max(1, combo)}`;
+    hudBest.textContent = String(saveData.bestLevel).padStart(2, '0');
+
+    // Update active special pin legend
+    const types = new Set(queue.filter(t => t !== 'normal'));
+    pinLegend.innerHTML = '';
+    types.forEach(t => {
+      const meta = PIN_META[t];
+      const chip = document.createElement('div');
+      chip.className = 'legend-chip';
+      chip.innerHTML = `<span class="dot" style="background:${meta.color};box-shadow:0 0 8px ${meta.color};"></span>${meta.label}`;
+      pinLegend.appendChild(chip);
+    });
+  }
+
+  function showOverlay(tag, tagColor, title, sub, starsHtml, buttons) {
+    statusTag.textContent = tag;
+    statusTag.style.color = tagColor;
+    statusTitle.textContent = title;
+    statusSub.textContent = sub;
+    statusStars.innerHTML = starsHtml;
+    statusStars.style.display = starsHtml ? 'block' : 'none';
+    statusButtons.innerHTML = '';
+    buttons.forEach(b => {
+      const btn = document.createElement('button');
+      btn.className = b.primary ? 'primary-btn' : 'secondary-btn';
+      btn.textContent = b.text;
+      btn.onclick = b.onClick;
+      statusButtons.appendChild(btn);
+    });
+    statusOverlay.classList.add('visible');
+  }
+
+  function hideOverlay() {
+    statusOverlay.classList.remove('visible');
+  }
+
+  function openLevelModal() {
+    chkUnlockAll.checked = !!saveData.unlockAll;
+    levelGrid.innerHTML = '';
+    let totalStars = 0;
+    for (let i = 1; i <= LEVELS.length; i++) {
+      const lv = LEVELS[i - 1];
+      const st = saveData.stars[i] || 0;
+      totalStars += st;
+      const locked = !saveData.unlockAll && i > saveData.unlocked;
+
+      const tile = document.createElement('button');
+      tile.className = 'level-tile'
+        + (i === currentLevelId ? ' current' : '')
+        + (lv.boss ? ' boss' : '')
+        + (locked ? ' locked' : '');
+      tile.innerHTML = `
+        <div class="tile-top">
+          <span>${String(i).padStart(2, '0')}</span>
+          <span>${lv.boss ? 'BOSS' : (locked ? 'LOCK' : '')}</span>
+        </div>
+        <div class="tile-name">${lv.title}</div>
+        <div class="tile-stars">${formatStars(st)}</div>
+      `;
+      if (!locked) {
+        tile.onclick = () => {
+          closeLevelModal();
+          loadLevel(i, true);
+        };
+      }
+      levelGrid.appendChild(tile);
+    }
+    modalProgress.textContent = `Total Stars: ${totalStars} / ${LEVELS.length * 3}`;
+    levelModal.classList.add('open');
+  }
+
+  function closeLevelModal() {
+    levelModal.classList.remove('open');
+  }
+
+  // =========================================================================
+  // 7. INPUT HANDLING
+  // =========================================================================
+  function firePin() {
+    audio.init();
+    if (levelModal.classList.contains('open')) return;
+    if (state !== 'playing') return;
+    if (queue.length === 0) return;
+
+    const type = queue.shift();
+    flyingPins.push({
+      y: launcherY,
+      speed: Math.max(920, height * 1.45),
+      type,
+    });
+    audio.shoot();
+    updateHUD();
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    firePin();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (state === 'gameover') {
+        attempts++;
+        loadLevel(currentLevelId, false);
+      } else if (state === 'clear') {
+        loadLevel(currentLevelId + 1, true);
+      } else {
+        firePin();
+      }
+    } else if (e.key === 'r' || e.key === 'R') {
+      attempts++;
+      loadLevel(currentLevelId, false);
+    } else if (e.key === 'Escape') {
+      closeLevelModal();
+    }
+  });
+
+  document.getElementById('btnLevels').onclick = openLevelModal;
+  document.getElementById('btnCloseModal').onclick = closeLevelModal;
+  document.getElementById('btnRestart').onclick = () => {
+    attempts++;
+    loadLevel(currentLevelId, false);
+  };
+  document.getElementById('btnMute').onclick = () => {
+    const m = audio.toggleMute();
+    document.getElementById('iconSoundOn').style.display = m ? 'none' : 'block';
+    document.getElementById('iconSoundOff').style.display = m ? 'block' : 'none';
+  };
+  chkUnlockAll.onchange = () => {
+    saveData.unlockAll = chkUnlockAll.checked;
+    persistSave();
+    openLevelModal();
+  };
+  document.getElementById('btnEndlessMode').onclick = () => {
+    closeLevelModal();
+    loadLevel(LEVELS.length + 1, true);
+  };
+  levelModal.addEventListener('click', (e) => {
+    if (e.target === levelModal) closeLevelModal();
+  });
+
+  // =========================================================================
+  // 8. CORE SIMULATION LOOP
+  // =========================================================================
+  function triggerGameOver(x, y, reason) {
+    state = 'gameover';
+    hitStop = 0.085;
+    addShake(14, 0.35);
+    spawnParticles(x, y, '#f43f5e', 28, 280);
+    spawnShockwave(x, y, '#f43f5e', 130);
+    audio.gameOver();
+    combo = 0;
+
+    setTimeout(() => {
+      if (state !== 'gameover') return;
+      showOverlay(
+        'COLLISION DETECTED',
+        '#fb7185',
+        reason || 'Orbit Breached',
+        `Press Space or R to retry (Attempt ${attempts})`,
+        '',
+        [
+          { text: 'Retry', primary: true, onClick: () => { attempts++; loadLevel(currentLevelId, false); } },
+          { text: 'Levels', primary: false, onClick: openLevelModal },
+        ]
+      );
+    }, 280);
+  }
+
+  function triggerLevelClear() {
+    state = 'clear';
+    clearAnim = 1;
+    corePulse = 1;
+    spawnShockwave(cx, cy, '#10b981', outerRingRadius + 100);
+    spawnParticles(cx, cy, '#38bdf8', 36, 300);
+    audio.levelClear();
+
+    const earned = attempts === 1 ? 3 : attempts <= 3 ? 2 : 1;
+    saveData.stars[currentLevelId] = Math.max(saveData.stars[currentLevelId] || 0, earned);
+    if (currentLevelId + 1 > saveData.unlocked && currentLevelId < LEVELS.length) {
+      saveData.unlocked = currentLevelId + 1;
+    }
+    if (currentLevelId > saveData.bestLevel) {
+      saveData.bestLevel = currentLevelId;
+    }
+    persistSave();
+    updateHUD();
+
+    const isLast = currentLevelId === LEVELS.length;
+    setTimeout(() => {
+      if (state !== 'clear') return;
+      showOverlay(
+        levelData.boss ? 'BOSS DEFEATED' : 'ORBIT CLEARED',
+        '#34d399',
+        levelData.title,
+        `Cleared in ${attempts} attempt${attempts > 1 ? 's' : ''}`,
+        formatStars(earned),
+        [
+          { text: isLast ? 'Endless Remix' : 'Next Level', primary: true, onClick: () => loadLevel(currentLevelId + 1, true) },
+          { text: 'Replay', primary: false, onClick: () => loadLevel(currentLevelId, true) },
+        ]
+      );
+    }, 420);
+  }
+
+  function resolvePinImpact(pin) {
+    const impactAngle = Math.PI * 0.5; // Bottom of the core
+    const localAngle = normalizeAngle(impactAngle - coreAngle);
+    const meta = PIN_META[pin.type];
+
+    // Check Outer Ring collision first
+    if (outerRing && pin.type !== 'ghost') {
+      for (let i = 0; i < outerRing.pins.length; i++) {
+        const wa = normalizeAngle(outerRing.pins[i] + outerRing.angle);
+        if (Math.abs(angleDiff(wa, impactAngle)) < 0.14) {
+          const px = cx + Math.cos(impactAngle) * outerRingRadius;
+          const py = cy + Math.sin(impactAngle) * outerRingRadius;
+          triggerGameOver(px, py, 'Outer Ring Collision');
+          return;
+        }
+      }
+    }
+
+    // Check rotating shield collision
+    for (let i = shields.length - 1; i >= 0; i--) {
+      const sh = shields[i];
+      const worldCenter = normalizeAngle(sh.angle + coreAngle);
+      if (Math.abs(angleDiff(worldCenter, impactAngle)) < sh.arc * 0.5) {
+        const sx = cx + Math.cos(impactAngle) * (pinLength + 12);
+        const sy = cy + Math.sin(impactAngle) * (pinLength + 12);
+        if (pin.type === 'piercer') {
+          shields.splice(i, 1);
+          hitStop = 0.055;
+          addShake(9, 0.2);
+          spawnParticles(sx, sy, '#f59e0b', 22, 240);
+          spawnShockwave(sx, sy, '#f59e0b', 85);
+          audio.shieldBreak();
+        } else if (pin.type === 'ghost') {
+          spawnParticles(sx, sy, '#22d3ee', 12, 140);
+          audio.ghostPhase();
+        } else {
+          sh.flash = 1;
+          triggerGameOver(sx, sy, 'Blocked by Shield');
+          return;
+        }
+      }
+    }
+
+    // Magnet: gently nudge toward safest gap if close to an existing pin
+    let finalLocal = localAngle;
+    const minSep = Math.max(0.17, (pinHeadRadius * 2.05) / pinLength);
+    if (pin.type === 'magnet') {
+      let shifted = false;
+      for (let i = 0; i < attachedPins.length; i++) {
+        const diff = angleDiff(finalLocal, attachedPins[i].angle);
+        if (Math.abs(diff) < minSep * 1.35) {
+          finalLocal = normalizeAngle(attachedPins[i].angle + (diff >= 0 ? minSep * 1.15 : -minSep * 1.15));
+          shifted = true;
+        }
+      }
+      if (shifted) audio.magnetSnap();
+    }
+
+    // Check existing pin collisions
+    let collidedIndex = -1;
+    for (let i = 0; i < attachedPins.length; i++) {
+      if (Math.abs(angleDiff(finalLocal, attachedPins[i].angle)) < minSep) {
+        collidedIndex = i;
+        break;
+      }
+    }
+
+    const headX = cx + Math.cos(impactAngle) * pinLength;
+    const headY = cy + Math.sin(impactAngle) * pinLength;
+
+    if (collidedIndex !== -1) {
+      if (pin.type === 'ghost') {
+        audio.ghostPhase();
+        spawnParticles(headX, headY, '#22d3ee', 16, 150);
+        // Ghost pin safely phases through and dissolves!
+        combo++;
+        checkBossPhase();
+        if (queue.length === 0 && flyingPins.length === 0) triggerLevelClear();
+        updateHUD();
+        return;
+      } else {
+        triggerGameOver(headX, headY, 'Pin Collision');
+        return;
+      }
+    }
+
+    // Bomb destroys nearest adjacent pins on impact
+    if (pin.type === 'bomb') {
+      hitStop = 0.06;
+      addShake(11, 0.25);
+      spawnShockwave(headX, headY, '#f43f5e', 110);
+      spawnParticles(headX, headY, '#f43f5e', 26, 250);
+      audio.bombShockwave();
+      attachedPins = attachedPins.filter(ap => Math.abs(angleDiff(ap.angle, finalLocal)) > 0.42);
+    }
+
+    // Attach pin
+    attachedPins.push({
+      angle: finalLocal,
+      type: pin.type,
+      isMoving: false,
+      bounce: 1,
+    });
+
+    combo++;
+    corePulse = Math.max(corePulse, 0.45);
+    hitStop = 0.018;
+    spawnParticles(headX, headY, meta.glow, 10, 140);
+    if (pin.type !== 'bomb') audio.attach(combo);
+
+    checkBossPhase();
+    updateHUD();
+
+    if (queue.length === 0 && flyingPins.length === 0) {
+      triggerLevelClear();
+    }
+  }
+
+  function checkBossPhase() {
+    if (!levelData.boss || phaseTriggered || !levelData.phase2) return;
+    if (queue.length <= Math.floor(levelData.queue * 0.5)) {
+      phaseTriggered = true;
+      corePulse = 1;
+      addShake(10, 0.3);
+      spawnShockwave(cx, cy, '#f43f5e', outerRingRadius + 60);
+      audio.bossPhase();
+      coreDirection = levelData.phase2.speed >= 0 ? 1 : -1;
+      currentSpeed = Math.abs(levelData.phase2.speed);
+    }
+  }
+
+  function update(dt) {
+    elapsed += dt;
+    if (shakeTime > 0) {
+      shakeTime = Math.max(0, shakeTime - dt);
+      if (shakeTime === 0) shakeMag = 0;
+    }
+    if (hitStop > 0) {
+      hitStop = Math.max(0, hitStop - dt);
+      return;
+    }
+
+    corePulse = Math.max(0, corePulse - dt * 2.8);
+    if (state === 'clear') clearAnim += dt;
+
+    // Rotation pattern logic
+    const activePattern = (phaseTriggered && levelData.phase2?.pattern) ? levelData.phase2.pattern : levelData.pattern;
+    const baseSpeed = (phaseTriggered && levelData.phase2?.speed) ? Math.abs(levelData.phase2.speed) : Math.abs(levelData.speed);
+    patternTimer += dt;
+    telegraphActive = false;
+
+    if (activePattern === 'constant') {
+      currentSpeed = baseSpeed;
+    } else if (activePattern === 'sine') {
+      const amp = (phaseTriggered && levelData.phase2?.waveAmp) ? levelData.phase2.waveAmp : (levelData.waveAmp || 0.8);
+      const freq = (phaseTriggered && levelData.phase2?.waveFreq) ? levelData.phase2.waveFreq : (levelData.waveFreq || 1.5);
+      currentSpeed = baseSpeed + Math.sin(elapsed * freq) * amp;
+    } else if (activePattern === 'reverse') {
+      const rev = (phaseTriggered && levelData.phase2?.reverseEvery) ? levelData.phase2.reverseEvery : (levelData.reverseEvery || 3.0);
+      if (patternTimer >= rev - 0.55 && patternTimer < rev) {
+        if (!telegraphActive && Math.floor((patternTimer - dt) * 4) !== Math.floor(patternTimer * 4)) {
+          audio.telegraph();
+        }
+        telegraphActive = true;
+      }
+      if (patternTimer >= rev) {
+        patternTimer = 0;
+        coreDirection *= -1;
+        corePulse = Math.max(corePulse, 0.5);
+      }
+      currentSpeed = baseSpeed;
+    } else if (activePattern === 'stutter') {
+      const per = (phaseTriggered && levelData.phase2?.stutterPeriod) ? levelData.phase2.stutterPeriod : (levelData.stutterPeriod || 2.2);
+      const t = patternTimer % per;
+      if (t > per * 0.72) {
+        currentSpeed = baseSpeed * 0.14;
+        telegraphActive = true;
+      } else {
+        currentSpeed = baseSpeed * 1.15;
+      }
+    }
+
+    if (state === 'playing') {
+      coreAngle = normalizeAngle(coreAngle + coreDirection * currentSpeed * dt);
+    } else if (state === 'clear') {
+      coreAngle = normalizeAngle(coreAngle + coreDirection * currentSpeed * 0.65 * dt);
+    }
+
+    // Update moving pins & bounce decay
+    attachedPins.forEach(p => {
+      if (p.isMoving) {
+        p.angle = normalizeAngle(p.baseAngle + Math.sin(elapsed * p.freq + p.phase) * p.amp);
+      }
+      if (p.bounce > 0) p.bounce = Math.max(0, p.bounce - dt * 6);
+    });
+
+    // Update shields
+    shields.forEach(s => {
+      if (state === 'playing') s.angle = normalizeAngle(s.angle + s.speed * dt);
+      if (s.flash > 0) s.flash = Math.max(0, s.flash - dt * 4);
+    });
+
+    // Update outer ring
+    if (outerRing && state === 'playing') {
+      outerRing.angle = normalizeAngle(outerRing.angle + outerRing.speed * dt);
+    }
+
+    // Update flying pins
+    for (let i = flyingPins.length - 1; i >= 0; i--) {
+      const fp = flyingPins[i];
+      fp.y -= fp.speed * dt;
+      if (fp.y <= cy + pinLength) {
+        flyingPins.splice(i, 1);
+        resolvePinImpact(fp);
+      }
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Update shockwaves
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i];
+      sw.life -= dt;
+      const prog = 1 - Math.max(0, sw.life / sw.maxLife);
+      sw.radius = 12 + (sw.maxRadius - 12) * (1 - Math.pow(1 - prog, 3));
+      if (sw.life <= 0) shockwaves.splice(i, 1);
+    }
+  }
+
+  // =========================================================================
+  // 9. RENDERING
+  // =========================================================================
+  function render() {
+    ctx.save();
+
+    // Screen shake
+    if (shakeTime > 0) {
+      const sx = (Math.random() - 0.5) * 2 * shakeMag;
+      const sy = (Math.random() - 0.5) * 2 * shakeMag;
+      ctx.translate(sx, sy);
+    }
+
+    // Background fill
+    ctx.fillStyle = '#0b0f19';
+    ctx.fillRect(-20, -20, width + 40, height + 40);
+
+    // Subtle radial editorial glow
+    const bgGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(width, height) * 0.55);
+    bgGrad.addColorStop(0, phaseTriggered ? 'rgba(244, 63, 94, 0.12)' : 'rgba(56, 189, 248, 0.08)');
+    bgGrad.addColorStop(1, 'rgba(11, 15, 25, 0)');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle orbital guide rings
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, pinLength, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Trajectory preview line from launcher to core
+    if (state === 'playing' && queue.length > 0) {
+      const nextColor = PIN_META[queue[0]].color;
+      ctx.save();
+      ctx.setLineDash([4, 6]);
+      ctx.strokeStyle = nextColor;
+      ctx.globalAlpha = 0.18;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, launcherY - 18);
+      ctx.lineTo(cx, cy + pinLength);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Outer counter-rotating ring
+    if (outerRing) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerRingRadius, outerRing.angle, outerRing.angle + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      outerRing.pins.forEach(a => {
+        const wa = a + outerRing.angle;
+        const x = cx + Math.cos(wa) * outerRingRadius;
+        const y = cy + Math.sin(wa) * outerRingRadius;
+        ctx.fillStyle = '#38bdf8';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(x, y, pinHeadRadius * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      });
+      ctx.restore();
+    }
+
+    // Telegraph warning ring before reversal/stutter
+    if (telegraphActive && state === 'playing') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.65)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, coreRadius + 16, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Rotating arc shields
+    shields.forEach(s => {
+      const worldCenter = s.angle + coreAngle;
+      const r = pinLength + 14;
+      ctx.save();
+      ctx.strokeStyle = s.flash > 0 ? '#ffffff' : '#f43f5e';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = '#f43f5e';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, worldCenter - s.arc * 0.5, worldCenter + s.arc * 0.5);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Attached pins
+    attachedPins.forEach(p => {
+      const wa = p.angle + coreAngle;
+      const bounceOffset = Math.sin(p.bounce * Math.PI) * 10;
+      const len = pinLength - bounceOffset;
+      const x1 = cx + Math.cos(wa) * coreRadius;
+      const y1 = cy + Math.sin(wa) * coreRadius;
+      const x2 = cx + Math.cos(wa) * len;
+      const y2 = cy + Math.sin(wa) * len;
+      const meta = PIN_META[p.type] || PIN_META.normal;
+
+      ctx.strokeStyle = p.isMoving ? 'rgba(245, 158, 11, 0.65)' : 'rgba(248, 250, 252, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.fillStyle = p.isMoving ? '#f59e0b' : meta.color;
+      ctx.shadowColor = p.isMoving ? '#f59e0b' : meta.glow;
+      ctx.shadowBlur = p.type === 'normal' ? 6 : 12;
+      ctx.beginPath();
+      ctx.arc(x2, y2, pinHeadRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      if (meta.short) {
+        ctx.fillStyle = '#0b0f19';
+        ctx.font = '800 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(meta.short, x2, y2 + 0.5);
+      }
+    });
+
+    // Flying pins
+    flyingPins.forEach(fp => {
+      const meta = PIN_META[fp.type];
+      ctx.strokeStyle = meta.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, fp.y);
+      ctx.lineTo(cx, fp.y + 24);
+      ctx.stroke();
+
+      ctx.fillStyle = meta.color;
+      ctx.shadowColor = meta.glow;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(cx, fp.y, pinHeadRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    });
+
+    // Central Core Orb
+    const cr = coreRadius * (1 + corePulse * 0.14);
+    ctx.save();
+    ctx.fillStyle = state === 'gameover' ? '#f43f5e' : (phaseTriggered ? '#be123c' : '#f8fafc');
+    ctx.shadowColor = state === 'gameover' ? '#f43f5e' : (phaseTriggered ? '#f43f5e' : '#38bdf8');
+    ctx.shadowBlur = 22 + corePulse * 20;
+    ctx.beginPath();
+    ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Boss HP arc inside core
+    if (levelData.boss && state === 'playing') {
+      const pct = queue.length / Math.max(1, levelData.queue);
+      ctx.strokeStyle = phaseTriggered ? '#fde047' : '#f43f5e';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr - 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+      ctx.stroke();
+    }
+
+    // Remaining count inside core
+    ctx.fillStyle = '#0b0f19';
+    ctx.font = `900 ${Math.round(cr * 0.72)}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(state === 'clear' ? '✓' : String(queue.length), cx, cy + 1);
+    ctx.restore();
+
+    // Queue preview pins at launcher
+    const maxPreview = Math.min(queue.length, 4);
+    for (let i = 0; i < maxPreview; i++) {
+      const type = queue[i];
+      const meta = PIN_META[type];
+      const py = launcherY + i * (pinHeadRadius * 2.55);
+      const r = i === 0 ? pinHeadRadius : pinHeadRadius * 0.72;
+      ctx.save();
+      ctx.globalAlpha = 1 - i * 0.22;
+      ctx.fillStyle = meta.color;
+      ctx.shadowColor = meta.glow;
+      ctx.shadowBlur = i === 0 ? 12 : 4;
+      ctx.beginPath();
+      ctx.arc(cx, py, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      if (meta.short && i === 0) {
+        ctx.fillStyle = '#0b0f19';
+        ctx.font = '800 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(meta.short, cx, py + 0.5);
+      }
+      ctx.restore();
+    }
+
+    // Shockwaves
+    shockwaves.forEach(sw => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife);
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Particles
+    particles.forEach(p => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    ctx.restore();
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  loadLevel(1, true);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
